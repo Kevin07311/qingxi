@@ -125,7 +125,7 @@ export async function renderDocument(kind: DocumentKind, snapshot: ReportSnapsho
       line('作业　' + row.name + '　' + row.methods.join('、') + '　作业员 ' + row.operator_name, 10);
     }
     for (const row of fieldwork?.acceptanceChecks ?? []) {
-      line('验收　' + row.name + ' / ' + row.kind + '　' + (labels[row.result] ?? row.result) + '　' + (row.state === 'tested' ? '已检测' : '待补验'), 10);
+      line('验收　' + row.name + '　' + (labels[row.result] ?? row.result) + '　' + (row.state === 'tested' ? '已检测' : '待补验'), 10);
     }
     for (const row of fieldwork?.hazards ?? []) {
       line('隐患　' + row.code + '　' + row.description + '　' + (labels[row.state] ?? row.state), 10);

@@ -118,20 +118,17 @@ test('Phase 2 fieldwork workflow preserves evidence and report snapshot', async 
     assert.equal(record.statusCode, 200, record.body);
     state = await detail();
   }
-  const incompleteChecks = state.positions.filter((row: any) => row.applicability === 'applicable').flatMap((part: any) => {
-    const kinds = ['visual', ...(part.functional.length ? ['functional'] : []), 'quantitative'];
-    return kinds.map(kind => ({ componentCode: part.code, kind, state: 'not_tested', result: null, note: '' }));
-  });
+  const incompleteChecks = state.positions.filter((row: any) => row.applicability === 'applicable').map((part: any) => ({ componentCode: part.code, kind: 'visual', state: 'not_tested', result: null, note: '' }));
   const incomplete = await action('acceptance', { examiner: '验收员', checks: incompleteChecks }, state.order.version);
   assert.equal(incomplete.statusCode, 200, incomplete.body);
   assert.equal(incomplete.json().acceptanceResult, 'incomplete');
   assert.equal(incomplete.json().executionState, 'in_progress');
   state = await detail();
 
-  const checks = state.positions.filter((row: any) => row.applicability === 'applicable').flatMap((part: any) => {
-    const kinds = ['visual', ...(part.functional.length ? ['functional'] : []), 'quantitative'];
-    return kinds.map(kind => ({ componentCode: part.code, kind, state: 'tested', result: 'pass', note: '验收通过' }));
-  });
+  const checks = state.positions.filter((row: any) => row.applicability === 'applicable').map((part: any) => ({ componentCode: part.code, kind: 'visual', state: 'tested', result: 'pass', note: '验收通过' }));
+  assert.equal(checks.length, 7, 'order A has all seven components applicable');
+  const legacyKind = await action('acceptance', { examiner: '验收员', checks: [...checks, { componentCode: 'fan', kind: 'functional', state: 'tested', result: 'pass', note: '' }] }, state.order.version);
+  assert.equal(legacyKind.statusCode, 400, 'functional sub-checks are no longer accepted');
   const accepted = await action('acceptance', { examiner: '验收员', checks }, state.order.version);
   assert.equal(accepted.statusCode, 200, accepted.body);
   assert.equal(accepted.json().acceptanceResult, 'pass');

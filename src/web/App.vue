@@ -200,7 +200,7 @@ void (async () => {
             <dt>实际生成时间</dt><dd>{{ new Date(verification.generated_at).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) }}（北京时间）</dd>
             <dt>前后影像</dt><dd>清洗前 {{ verification.evidence.before_count }}，清洗后 {{ verification.evidence.after_count }}</dd>
             <dt>影像来源</dt><dd>现场上传 {{ verification.evidence.native_capture_count }}，演示预置 {{ verification.evidence.demo_count }}，补录 {{ verification.evidence.supplementary_count }}</dd>
-            <dt>检测记录</dt><dd>{{ verification.evidence.detection_count }} 条，定量抽检{{ verification.evidence.quantitative_status === 'unrecorded' ? '未形成记录' : label(verification.evidence.quantitative_status) }}</dd>
+            <dt>检测记录</dt><dd>{{ verification.evidence.detection_count }} 条，项目验收{{ verification.evidence.quantitative_status === 'unrecorded' ? '未形成记录' : label(verification.evidence.quantitative_status) }}</dd>
             <dt>张贴状态</dt><dd>{{ verification.posting.state === 'posted' ? '已张贴回传' : verification.posting.state === 'unable_to_post' ? '无法张贴' : '待回传' }}<span v-if="verification.posting.recorded_at"> · {{ new Date(verification.posting.recorded_at).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) }}（北京时间）</span></dd>
             <dt>内容摘要</dt><dd>{{ verification.content_digest }}</dd>
           </dl>

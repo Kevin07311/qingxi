@@ -78,7 +78,7 @@ export async function stableOrderSnapshot(connection: Connection, order: Workflo
     [order.session_id, order.generation, order.id],
   )).rows;
   const checks = (await connection.query(
-    'SELECT c.code,c.name,a.kind,a.state,a.result,a.details FROM acceptance_checks a JOIN components c ON c.id=a.component_id WHERE a.session_id=$1 AND a.generation=$2 AND a.work_order_id=$3 ORDER BY c.code,a.kind',
+    "SELECT c.code,c.name,a.kind,a.state,a.result,a.details FROM acceptance_checks a JOIN components c ON c.id=a.component_id WHERE a.session_id=$1 AND a.generation=$2 AND a.work_order_id=$3 AND a.kind='visual' ORDER BY c.code",
     [order.session_id, order.generation, order.id],
   )).rows;
   const hazards = (await connection.query(
@@ -386,37 +386,28 @@ export async function registerFieldwork(app: FastifyInstance, db: Database, conf
         for (const row of operation.checks) {
           const component = applicableByCode.get(row.componentCode);
           if (!component) throw new AppError(400, 'CHECK_COMPONENT', '验收项目必须关联适用部件');
-          const template = componentTemplates.find(item => item.code === row.componentCode)!;
-          const supportsFunction = template.functional.length > 0;
-          if (row.kind === 'functional' && !supportsFunction && row.state !== 'not_applicable') {
-            throw new AppError(400, 'CHECK_KIND', '该部件没有功能运行验收项目');
-          }
-          if (row.kind !== 'functional' && row.state === 'not_applicable') throw new AppError(400, 'CHECK_STATE', '外观与定量项目不能标记为不适用');
-          if (row.kind === 'functional' && supportsFunction && row.state === 'not_applicable') throw new AppError(400, 'CHECK_STATE', '该部件有功能运行验收项目，不能标记为不适用');
+          if (row.kind !== 'visual') throw new AppError(400, 'CHECK_KIND', '验收已简化为每个部件一项检查，请刷新页面后重试');
+          if (row.state === 'not_applicable') throw new AppError(400, 'CHECK_STATE', '验收项目不能标记为不适用');
           if (row.state === 'tested' && row.result === null) throw new AppError(400, 'CHECK_RESULT_REQUIRED', '已检测的验收项目必须填写结论');
-          if (row.state !== 'tested' && row.result !== null) throw new AppError(400, 'CHECK_RESULT_UNEXPECTED', '未检测或不适用项目不能填写验收结论');
+          if (row.state !== 'tested' && row.result !== null) throw new AppError(400, 'CHECK_RESULT_UNEXPECTED', '未检测项目不能填写验收结论');
           const key = `${row.componentCode}:${row.kind}`;
           if (submittedKeys.has(key)) throw new AppError(400, 'CHECK_DUPLICATE', '同一验收项目不能重复提交');
           submittedKeys.add(key);
           await connection.query(
             'INSERT INTO acceptance_checks(id,session_id,generation,work_order_id,component_id,kind,state,result,details) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(session_id,generation,work_order_id,component_id,kind) DO UPDATE SET state=EXCLUDED.state,result=EXCLUDED.result,details=EXCLUDED.details',
-            [randomUUID(), order.session_id, order.generation, order.id, component.id, row.kind, row.state, row.state === 'tested' ? row.result : row.state === 'not_tested' ? 'incomplete' : 'pending', JSON.stringify({ note: row.note, examiner: operation.examiner, recordedAt: new Date().toISOString() })],
+            [randomUUID(), order.session_id, order.generation, order.id, component.id, row.kind, row.state, row.state === 'tested' ? row.result : 'incomplete', JSON.stringify({ note: row.note, examiner: operation.examiner, recordedAt: new Date().toISOString() })],
           );
         }
         const savedChecks = (await connection.query<{ code: string; kind: string; state: string; result: string }>(
-          'SELECT c.code,a.kind,a.state,a.result FROM acceptance_checks a JOIN components c ON c.id=a.component_id WHERE a.session_id=$1 AND a.generation=$2 AND a.work_order_id=$3',
+          "SELECT c.code,a.kind,a.state,a.result FROM acceptance_checks a JOIN components c ON c.id=a.component_id WHERE a.session_id=$1 AND a.generation=$2 AND a.work_order_id=$3 AND a.kind='visual'",
           [order.session_id, order.generation, order.id],
         )).rows;
         let fail = false;
         let incomplete = false;
         for (const component of applicable) {
-          const template = componentTemplates.find(row => row.code === component.code)!;
-          const requiredKinds = template.functional.length ? ['visual', 'functional', 'quantitative'] : ['visual', 'quantitative'];
-          for (const kind of requiredKinds) {
-            const row = savedChecks.find(check => check.code === component.code && check.kind === kind);
-            if (!row || row.state === 'not_tested' || row.result === 'incomplete' || (kind !== 'functional' && row.state === 'not_applicable')) incomplete = true;
-            if (row?.result === 'fail') fail = true;
-          }
+          const row = savedChecks.find(check => check.code === component.code);
+          if (!row || row.state === 'not_tested' || row.result === 'incomplete') incomplete = true;
+          if (row?.result === 'fail') fail = true;
         }
         const result = fail ? 'fail' : incomplete ? 'incomplete' : 'pass';
         const nextState = result === 'incomplete' ? 'in_progress' : 'pending_restoration';

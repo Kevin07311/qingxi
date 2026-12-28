@@ -212,7 +212,9 @@ export async function makeApi(db: Database, config: Config, serveWeb = false) {
     if (digest(canonical(snapshot)) !== verified.content_hash) throw new AppError(409, 'INTEGRITY', '报告摘要校验失败');
     const latest = (await postingRecords(db, current, verified.id)).at(-1);
     if (latest && digest(canonical(latest.details)) !== latest.content_hash) throw new AppError(409, 'INTEGRITY', '张贴补充摘要校验失败');
-    const quantitative = snapshot.fieldwork?.acceptanceChecks.filter(row => row.kind === 'quantitative') ?? [];
+    const allChecks = snapshot.fieldwork?.acceptanceChecks ?? [];
+    const quantitativeRows = allChecks.filter(row => row.kind === 'quantitative');
+    const quantitative = quantitativeRows.length ? quantitativeRows : allChecks;
     return {
       code: verified.code, version: verified.version, report_status: verified.status,
       result: snapshot.result, signature_state: snapshot.signatureState, business_date: snapshot.businessDate, generated_at: snapshot.generatedAt,

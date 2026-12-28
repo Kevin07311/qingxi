@@ -61,7 +61,7 @@ export async function workOrderDetailFor(db: Database, current: Auth, id: string
     'SELECT c.code AS component_code,c.name AS component,w.methods,w.operator_name,w.details FROM work_records w JOIN components c ON c.id=w.component_id WHERE w.session_id=$1 AND w.generation=$2 AND w.work_order_id=$3 ORDER BY c.code', values,
   )).rows;
   const acceptanceChecks = (await db.query(
-    'SELECT c.code AS component_code,c.name AS component,a.kind,a.state,a.result,a.details FROM acceptance_checks a JOIN components c ON c.id=a.component_id WHERE a.session_id=$1 AND a.generation=$2 AND a.work_order_id=$3 ORDER BY c.code,a.kind', values,
+    "SELECT c.code AS component_code,c.name AS component,a.kind,a.state,a.result,a.details FROM acceptance_checks a JOIN components c ON c.id=a.component_id WHERE a.session_id=$1 AND a.generation=$2 AND a.work_order_id=$3 AND a.kind='visual' ORDER BY c.code", values,
   )).rows;
   const restoration = (await db.query('SELECT confirmed_by,confirmed_at,details FROM restorations WHERE session_id=$1 AND generation=$2 AND work_order_id=$3', values)).rows[0] ?? null;
   const signatures = (await db.query(

@@ -38,7 +38,7 @@ const stage = computed(() => {
 
 interface CheckDraft {
   componentCode: string;
-  kind: 'visual' | 'functional' | 'quantitative';
+  kind: 'visual';
   state: 'tested' | 'not_tested';
   result: 'pass' | 'fail';
   note: string;
@@ -171,20 +171,15 @@ watch(applicableParts, parts => {
     photo.componentCode = parts[0]?.code ?? '';
     photo.position = parts[0]?.positions[0] ?? '';
   }
-  checks.value = parts.flatMap(part => {
-    const kinds: CheckDraft['kind'][] = ['visual'];
-    if (part.functional.length) kinds.push('functional');
-    kinds.push('quantitative');
-    return kinds.map(kind => {
-      const existing = props.detail.acceptanceChecks.find(row => row.component_code === part.code && row.kind === kind);
-      return {
-        componentCode: part.code,
-        kind,
-        state: existing?.state === 'tested' ? 'tested' : 'not_tested',
-        result: existing?.result === 'fail' ? 'fail' : 'pass',
-        note: String(existing?.details?.note ?? ''),
-      };
-    });
+  checks.value = parts.map(part => {
+    const existing = props.detail.acceptanceChecks.find(row => row.component_code === part.code && row.kind === 'visual');
+    return {
+      componentCode: part.code,
+      kind: 'visual' as const,
+      state: existing?.state === 'tested' ? 'tested' : 'not_tested',
+      result: existing?.result === 'fail' ? 'fail' : 'pass',
+      note: String(existing?.details?.note ?? ''),
+    };
   });
 }, { immediate: true });
 
@@ -516,10 +511,13 @@ async function sign(party: 'contractor' | 'client', refused = false) {
 
       <form v-if="canWork" id="order-acceptance" tabindex="-1" class="workflow-form acceptance-form" @submit.prevent="submitAcceptance">
         <h3>验收与补验</h3>
-        <p>每个适用部件均需完成外观与定量检查，有功能运行项目的部件还需完成运行检查。提交前须保存作业记录和同一静态机位的清洗前、清洗后影像。</p>
-        <label>验收人<input v-model="examiner" required maxlength="80"></label>
-        <div v-for="check in checks" :key="check.componentCode + check.kind" class="check-row">
-          <strong>{{ detail.positions.find(part => part.code === check.componentCode)?.name }} · {{ ({ visual: '外观', functional: '功能运行', quantitative: '定量' } as Record<string, string>)[check.kind] }}</strong>
+        <p>每个适用部件只需填写一项验收结论（共 {{ checks.length }} 项），不再拆分外观、功能运行、定量小项。提交前须保存作业记录和同一静态机位的清洗前、清洗后影像。</p>
+        <div class="form-grid">
+          <label>验收人<input v-model="examiner" required maxlength="80"></label>
+          <label style="align-self:end"><button type="button" class="ghost" @click="checks.forEach(row => { row.state = 'tested'; row.result = 'pass'; })">全部标为合格</button></label>
+        </div>
+        <div v-for="check in checks" :key="check.componentCode" class="check-row">
+          <strong>{{ detail.positions.find(part => part.code === check.componentCode)?.name }}</strong>
           <div class="form-grid">
             <label>检查状态<select v-model="check.state"><option value="tested">已检查</option><option value="not_tested">待补验</option></select></label>
             <label>检查结论<select v-model="check.result" :disabled="check.state !== 'tested'"><option value="pass">合格</option><option value="fail">不合格</option></select></label>
@@ -616,7 +614,7 @@ async function sign(party: 'contractor' | 'client', refused = false) {
       <h3 v-if="detail.workRecords.length">作业方法</h3>
       <ul class="plain"><li v-for="row in detail.workRecords" :key="row.component_code">{{ row.component }} · {{ row.methods.join('、') }} · {{ row.operator_name }}<span v-if="row.details?.wasteDisposal"> · 废弃物：{{ row.details.wasteDisposal }}</span></li></ul>
       <h3 v-if="detail.acceptanceChecks.length">验收项目</h3>
-      <ul class="plain"><li v-for="(row, index) in detail.acceptanceChecks" :key="row.component_code + row.kind + index">{{ row.component }} · {{ row.kind }} · {{ labels[row.result] ?? row.result }} · {{ row.state === 'tested' ? '已检查' : '待补验' }}</li></ul>
+      <ul class="plain"><li v-for="(row, index) in detail.acceptanceChecks" :key="row.component_code + index">{{ row.component }} · {{ labels[row.result] ?? row.result }} · {{ row.state === 'tested' ? '已检查' : '待补验' }}</li></ul>
       <p v-if="detail.restoration" class="muted">恢复确认人：{{ detail.restoration.confirmed_by }}</p>
     </section>
 
