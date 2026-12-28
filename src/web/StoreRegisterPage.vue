@@ -22,4 +22,6 @@ async function submit() {
 </template>
 <style scoped>
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:1rem}.store-register fieldset{display:flex;flex-wrap:wrap;gap:1rem;border:1px solid #d7dfdc;border-radius:.5rem;padding:1rem}
+.store-register fieldset label{display:flex;flex-direction:row;align-items:center;gap:.4rem;font-weight:400}
+.store-register fieldset input[type="checkbox"]{width:2em;height:2em;min-height:2em;padding:0;margin:0;flex:none;accent-color:var(--teal)}
 </style>
