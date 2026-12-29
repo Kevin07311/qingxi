@@ -157,7 +157,7 @@ export async function renderDocument(kind: DocumentKind, snapshot: ReportSnapsho
     function indexHeader() {
       pdf.addPage();
       line('影像索引', 20, teal);
-      line(reportNumber + '　｜　部位 / 机位 / 阶段 / 来源 / 摘要', 10, muted);
+      line(reportNumber + '　｜　部位 / 阶段 / 来源 / 摘要', 10, muted);
       pdf.moveDown(0.55);
     }
     indexHeader();

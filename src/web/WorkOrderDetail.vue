@@ -147,7 +147,6 @@ const sourceLabel = (source: string) => source === 'native_capture' ? '现场上
 const phaseLabel = (phase: string) => ({ before: '清洗前', process: '作业中', after: '清洗后', reinspection: '补验' }[phase] ?? phase);
 const signedParty = (party: string) => party === 'contractor' ? '清洗方' : '委托方';
 const selectedPhotoPart = computed(() => applicableParts.value.find(part => part.code === photo.componentCode));
-const photoPositions = computed(() => selectedPhotoPart.value?.positions ?? []);
 const requiresFunctionalSafety = computed(() => selectedPhotoPart.value?.functional.includes(photo.position) === true && photo.phase === 'process');
 const openHazards = computed(() => props.detail.hazards.filter(row => row.status === 'open'));
 const contractorSignature = computed(() => props.detail.signatures.some(row => row.party === 'contractor'));
@@ -184,23 +183,17 @@ watch(applicableParts, parts => {
 }, { immediate: true });
 
 watch(() => photo.componentCode, () => {
-  if (!photoPositions.value.includes(photo.position)) photo.position = photoPositions.value[0] ?? '';
-  photo.functionalSafetyConfirmed = false;
+  if (!selectedPhotoPart.value?.positions.includes(photo.position)) photo.position = selectedPhotoPart.value?.positions[0] ?? '';
 });
-watch(() => photo.position, () => { photo.functionalSafetyConfirmed = false; });
-watch(() => photo.phase, () => { photo.functionalSafetyConfirmed = false; });
-const photoPhases = ['before', 'process', 'after', 'reinspection'] as const;
-const mediaKey = (componentCode: string, position: string, phase: string) => componentCode + '|' + position + '|' + phase;
 // 当前影像按「部件 × 机位 × 阶段」各一张，用于显示上传进度。
+const mediaKey = (componentCode: string, position: string, phase: string) => componentCode + '|' + position + '|' + phase;
 const currentMedia = computed(() => new Map(props.detail.media.map(row => [mediaKey(row.component_code, row.position, row.phase), row])));
 const mediaFor = (componentCode: string, position: string, phase: string) => currentMedia.value.get(mediaKey(componentCode, position, phase));
 const selectedMedia = computed(() => mediaFor(photo.componentCode, photo.position, photo.phase));
-const photoPositionsCount = computed(() => applicableParts.value.reduce((sum, part) => sum + part.positions.length, 0));
-const pairedPositions = computed(() => applicableParts.value.reduce((sum, part) => sum + part.positions.filter(position => {
-  const functional = part.functional.includes(position);
-  const staticPair = mediaFor(part.code, position, 'before') && mediaFor(part.code, position, 'after');
-  return Boolean(staticPair) && (!functional || Boolean(mediaFor(part.code, position, 'process')));
-}).length, 0));
+// 每个部件只有一个机位，清洗前、清洗后各一张照片即为配套完成。
+const pairedPositions = computed(() => applicableParts.value.filter(part =>
+  mediaFor(part.code, part.positions[0], 'before') && mediaFor(part.code, part.positions[0], 'after'),
+).length);
 
 watch(safety, value => {
   try {
@@ -295,7 +288,7 @@ async function uploadPhoto() {
     const input = document.querySelector<HTMLInputElement>('#field-photo-file');
     if (input) input.value = '';
     photo.functionalSafetyConfirmed = false;
-    message.value = result.replaced ? '现场影像已保存，并替换了该机位原来的照片' : '现场影像已保存';
+    message.value = result.replaced ? '现场影像已保存，并替换了该部件原来的照片' : '现场影像已保存';
     emit('refresh');
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '图片上传失败';
@@ -428,7 +421,7 @@ async function sign(party: 'contractor' | 'client', refused = false) {
           <strong>{{ part.name }}</strong>
           <span v-if="part.applicability !== 'applicable'">不适用 · {{ part.reason }}</span>
           <template v-else>
-            <span>记录机位：{{ part.positions.join('、') }}</span>
+            <span>影像机位：{{ part.positions.join('、') }}</span>
             <span v-if="detail.workRecords.some(row => row.component_code === part.code)">作业记录已保存</span>
           </template>
         </article>
@@ -473,36 +466,33 @@ async function sign(party: 'contractor' | 'client', refused = false) {
       </div>
       <form v-if="canWork" class="form-stack workflow-form" @submit.prevent="uploadPhoto">
         <h3>上传现场影像</h3>
+        <p class="muted">每个部件只需上传清洗前、清洗后各一张照片，共 {{ applicableParts.length * 2 }} 张；「作业中」和「补验」仅在需要补充证据时选用。</p>
         <div class="form-grid">
           <label>设备部件<select v-model="photo.componentCode" required><option v-for="part in applicableParts" :key="part.code" :value="part.code">{{ part.name }}</option></select></label>
-          <label>拍摄影像机位<select v-model="photo.position" required><option v-for="position in photoPositions" :key="position">{{ position }}</option></select></label>
           <label>影像阶段<select v-model="photo.phase"><option value="before">清洗前</option><option value="process">作业中</option><option value="after">清洗后</option><option value="reinspection">补验</option></select></label>
           <label>拍摄人<input v-model="photo.capturedBy" required maxlength="80"></label>
         </div>
         <label>现场图片<input id="field-photo-file" type="file" accept="image/jpeg,image/png,image/webp" required @change="photoFile = ($event.target as HTMLInputElement).files?.[0]"></label>
-        <p class="muted">每个机位、每个阶段只保留一张照片。可拍照或从相册选择 JPEG、PNG、WebP 图片，单张不超过 8 MB。</p>
+        <p class="muted">每个部件、每个阶段只保留一张照片。可拍照或从相册选择 JPEG、PNG、WebP 图片，单张不超过 8 MB。</p>
         <div class="actions"><button class="ghost" type="button" @click="message = '演示版暂不上传视频，请上传清洗图片。'">上传视频</button></div>
-        <p v-if="selectedMedia" class="notice">该机位的「{{ phaseLabel(photo.phase) }}」影像已有{{ selectedMedia.source === 'native_capture' ? '上传照片' : '演示预置照片' }}，再次上传会替换它。</p>
+        <p v-if="selectedMedia" class="notice">该部件的「{{ phaseLabel(photo.phase) }}」影像已有{{ selectedMedia.source === 'native_capture' ? '上传照片' : '演示预置照片' }}，再次上传会替换它。</p>
         <div class="media-progress">
-          <p><strong>影像上传进度</strong> <span class="muted">{{ pairedPositions }} / {{ photoPositionsCount }} 个机位已有清洗前后影像</span></p>
+          <p><strong>影像上传进度</strong> <span class="muted">{{ pairedPositions }} / {{ applicableParts.length }} 个部件已有清洗前、清洗后照片</span></p>
           <div class="table-scroll">
             <table class="media-table">
-              <thead><tr><th scope="col">机位</th><th v-for="phase in photoPhases" :key="phase" scope="col">{{ phaseLabel(phase) }}</th></tr></thead>
+              <thead><tr><th scope="col">部件</th><th scope="col">清洗前</th><th scope="col">清洗后</th></tr></thead>
               <tbody>
-                <template v-for="part in applicableParts" :key="part.code">
-                  <tr class="part-row"><th colspan="5" scope="rowgroup">{{ part.name }}</th></tr>
-                  <tr v-for="position in part.positions" :key="part.code + position" :class="{ 'is-selected': part.code === photo.componentCode && position === photo.position }">
-                    <th scope="row">{{ position }}</th>
-                    <td v-for="phase in photoPhases" :key="phase">
-                      <span v-if="mediaFor(part.code, position, phase)?.source === 'native_capture'" class="done" role="img" aria-label="已上传">✓</span>
-                      <span v-else-if="mediaFor(part.code, position, phase)" class="muted">演示</span>
-                    </td>
-                  </tr>
-                </template>
+                <tr v-for="part in applicableParts" :key="part.code" :class="{ 'is-selected': part.code === photo.componentCode }">
+                  <th scope="row">{{ part.name }}</th>
+                  <td v-for="phase in ['before', 'after']" :key="phase">
+                    <span v-if="mediaFor(part.code, part.positions[0], phase)?.source === 'native_capture'" class="done" role="img" aria-label="已上传">✓</span>
+                    <span v-else-if="mediaFor(part.code, part.positions[0], phase)" class="muted">演示</span>
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
-          <p class="muted">✓ 已上传现场照片 · 「演示」为演示预置照片，上传后会被替换。验收前每个机位至少需要同一机位的清洗前、清洗后照片。</p>
+          <p class="muted">✓ 已上传现场照片 · 「演示」为演示预置照片，上传后会被替换。验收前每个部件至少需要清洗前、清洗后各一张照片。</p>
         </div>
         <p v-if="requiresFunctionalSafety" class="notice">功能运行影像须先确认设备处于安全运行状态。</p>
         <label v-if="requiresFunctionalSafety" class="checkline"><input v-model="photo.functionalSafetyConfirmed" type="checkbox">我已现场确认设备运行安全</label>
@@ -511,7 +501,7 @@ async function sign(party: 'contractor' | 'client', refused = false) {
 
       <form v-if="canWork" id="order-acceptance" tabindex="-1" class="workflow-form acceptance-form" @submit.prevent="submitAcceptance">
         <h3>验收与补验</h3>
-        <p>每个适用部件只需填写一项验收结论（共 {{ checks.length }} 项），不再拆分外观、功能运行、定量小项。提交前须保存作业记录和同一静态机位的清洗前、清洗后影像。</p>
+        <p>每个适用部件只需填写一项验收结论（共 {{ checks.length }} 项），不再拆分外观、功能运行、定量小项。提交前须保存作业记录和每个部件的清洗前、清洗后照片。</p>
         <div class="form-grid">
           <label>验收人<input v-model="examiner" required maxlength="80"></label>
           <label style="align-self:end"><button type="button" class="ghost" @click="checks.forEach(row => { row.state = 'tested'; row.result = 'pass'; })">全部标为合格</button></label>
@@ -620,7 +610,7 @@ async function sign(party: 'contractor' | 'client', refused = false) {
 
     <section v-if="detail.media.length" class="workflow-step">
       <h2>现场影像 <span class="muted">{{ detail.media.length }} 条</span></h2>
-      <p>现场上传与演示预置影像均会标注来源。清洗前后影像须对应同一静态机位。</p>
+      <p>现场上传与演示预置影像均会标注来源。清洗前、清洗后照片对应同一部件。</p>
       <p v-if="photoLocked && !readonly" class="notice">{{ photoLockedHint }}</p>
       <div class="media">
         <figure v-for="row in detail.media.filter(item => item.source === 'native_capture').slice(0, 4)" :key="row.id">

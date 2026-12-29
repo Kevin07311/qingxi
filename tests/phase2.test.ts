@@ -97,21 +97,24 @@ test('Phase 2 fieldwork workflow preserves evidence and report snapshot', async 
     const query = new URLSearchParams({ componentId, position, phase, requestId: crypto.randomUUID(), expectedVersion: String(version), capturedBy: '现场拍摄人', functionalSafetyConfirmed: String(safetyConfirmed) });
     return api.inject({ method: 'POST', url: `/api/work-orders/${orderId}/media?${query}`, headers: { ...requestHeaders, cookie, 'content-type': 'image/png' }, payload: png });
   };
-  const unsafeProcess = await upload(waterWheel.id, '旋转状态', 'process', false, state.order.version);
-  assert.equal(unsafeProcess.statusCode, 400, unsafeProcess.body);
-  const safeProcess = await upload(waterWheel.id, '旋转状态', 'process', true, state.order.version);
+  // 简化后每个部件只有一个机位（「整体」），清洗前、清洗后各一张。
+  const whole = waterWheel.positions[0];
+  assert.equal(whole, '整体');
+  const safeProcess = await upload(waterWheel.id, whole, 'before', false, state.order.version);
   assert.equal(safeProcess.statusCode, 200, safeProcess.body);
   state = await detail();
-  // 同一机位、同一阶段重新上传时替换上一张，列表里只保留一张当前影像。
-  const rotated = () => state.media.filter((row: any) => row.component_code === 'water_wheel' && row.position === '旋转状态' && row.phase === 'process');
+  // 同一部件、同一阶段重新上传时替换上一张，列表里只保留一张当前影像。
+  const rotated = () => state.media.filter((row: any) => row.component_code === 'water_wheel' && row.position === whole && row.phase === 'before');
   assert.equal(rotated().length, 1);
-  const again = await upload(waterWheel.id, '旋转状态', 'process', true, state.order.version);
+  const again = await upload(waterWheel.id, whole, 'before', false, state.order.version);
   assert.equal(again.statusCode, 200, again.body);
   assert.equal(again.json().replaced, 1);
   state = await detail();
   assert.equal(rotated().length, 1);
   assert.equal(rotated()[0].source, 'native_capture');
   assert.equal(rotated()[0].details.replaces.length, 1);
+  const unknownPosition = await upload(waterWheel.id, '旋转状态', 'before', false, state.order.version);
+  assert.equal(unknownPosition.statusCode, 400, 'old machine positions are no longer offered');
 
   for (const part of state.positions.filter((row: any) => row.applicability === 'applicable')) {
     const record = await action('work_record', { componentCode: part.code, methods: ['拆卸清洗', '高压冲洗'], operatorName: '现场作业员', note: '现场记录', wasteDisposal: '集中收集' }, state.order.version);

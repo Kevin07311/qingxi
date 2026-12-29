@@ -356,8 +356,8 @@ export async function registerFieldwork(app: FastifyInstance, db: Database, conf
 
       if (operation.action === 'acceptance') {
         requireState(order, ['in_progress']);
-        const applicable = (await connection.query<{ id: string; code: string }>(
-          "SELECT id,code FROM components WHERE session_id=$1 AND generation=$2 AND site_id=$3 AND applicability='applicable' ORDER BY code", [order.session_id, order.generation, order.site_id],
+        const applicable = (await connection.query<{ id: string; code: string; name: string }>(
+          "SELECT id,code,name FROM components WHERE session_id=$1 AND generation=$2 AND site_id=$3 AND applicability='applicable' ORDER BY code", [order.session_id, order.generation, order.site_id],
         )).rows;
         const workRecords = (await connection.query('SELECT component_id FROM work_records WHERE session_id=$1 AND generation=$2 AND work_order_id=$3', [order.session_id, order.generation, order.id])).rows;
         const recorded = new Set(workRecords.map(row => row.component_id));
@@ -368,7 +368,7 @@ export async function registerFieldwork(app: FastifyInstance, db: Database, conf
         for (const component of applicable) {
           const staticBefore = new Set(media.filter(row => row.component_id === component.id && row.phase === 'before' && !isFunctionalPosition(component.code, row.position)).map(row => row.position));
           if (![...staticBefore].some(position => media.some(row => row.component_id === component.id && row.phase === 'after' && row.position === position))) {
-            throw new AppError(409, 'EVIDENCE_PAIR_REQUIRED', `「${component.code}」至少需要同一静态机位的清洗前、清洗后照片`);
+            throw new AppError(409, 'EVIDENCE_PAIR_REQUIRED', `「${component.name}」至少需要清洗前、清洗后各一张照片`);
           }
         }
         const previousAcceptance = await connection.query(
@@ -599,10 +599,10 @@ export async function registerFieldwork(app: FastifyInstance, db: Database, conf
         )).rows[0];
         if (!component || component.applicability !== 'applicable') throw new AppError(400, 'COMPONENT', '影像必须关联本工单适用部件');
         const template = componentTemplates.find(row => row.code === component.code)!;
-        if (!template.positions.some(position => position === query.position)) throw new AppError(400, 'POSITION', '机位不属于所选部件');
+        if (!template.positions.some(position => position === query.position)) throw new AppError(400, 'POSITION', '影像机位不属于所选部件');
         const functional = isFunctionalPosition(component.code, query.position);
-        if (functional && query.phase === 'process' && query.functionalSafetyConfirmed !== 'true') throw new AppError(400, 'FUNCTIONAL_SAFETY', '功能机位影像需要单独确认运行安全');
-        if (!functional && query.functionalSafetyConfirmed === 'true') throw new AppError(400, 'FUNCTIONAL_SAFETY', '该机位不需要功能运行安全确认');
+        if (functional && query.phase === 'process' && query.functionalSafetyConfirmed !== 'true') throw new AppError(400, 'FUNCTIONAL_SAFETY', '功能影像需要单独确认运行安全');
+        if (!functional && query.functionalSafetyConfirmed === 'true') throw new AppError(400, 'FUNCTIONAL_SAFETY', '该部件不需要功能运行安全确认');
         await rename(temporary, final);
         moved = true;
         // 同一机位、同一阶段只保留一张当前影像，重新上传时替换上一张。

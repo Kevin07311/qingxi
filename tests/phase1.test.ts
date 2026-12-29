@@ -33,7 +33,7 @@ test('Phase 1 initial state, protected files, verification, jobs, and reset', as
     await migrate(db); await migrate(db);
     await seedInitial(db, config); await seedInitial(db, config);
     assert.equal((await db.query('SELECT * FROM schema_migrations')).rowCount, 9);
-    assert.equal((await db.query('SELECT * FROM media_evidence')).rowCount, 174);
+    assert.equal((await db.query('SELECT * FROM media_evidence')).rowCount, 52);
     assert.deepEqual((await db.query('SELECT scenario FROM sites ORDER BY scenario')).rows.map(row => row.scenario), ['A','B','C','D']);
     assert.equal((await db.query('SELECT id FROM work_orders')).rowCount, 5);
     assert.equal((await db.query("SELECT id FROM work_orders WHERE source_inspection_id IS NOT NULL AND priority='high'")).rowCount, 1);

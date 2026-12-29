@@ -12,13 +12,13 @@ export const resultStates = ['pending','pass','fail','incomplete'] as const;
 export const signatureStates = ['pending','contractor_signed','both_signed','client_refused'] as const;
 export const labels: Record<string,string> = { pending_assignment:'待派工', assigned:'已派工',preflight:'开工前置',in_progress:'作业中',pending_acceptance:'待验收',pending_restoration:'待恢复',pending_signature:'待签署',issued:'已出具',archived:'已归档',voided:'已作废',pending:'待完成',pass:'合格',fail:'不合格',incomplete:'待补验',contractor_signed:'清洗方已签',both_signed:'双方已签',client_refused:'委托方拒签',queued:'排队中',running:'生成中',succeeded:'已生成',failed:'生成失败',cancelled:'已取消' };
 export const components = [
- { code:'hood',name:'烟罩',positions:['整体含排风口','油槽与内侧','集油槽边缘测厚点','导油板下沿测厚点'],functional:[] },
- { code:'baffle',name:'挡油板',positions:['整体','悬挂静置状态'],functional:[] },
- { code:'water_wheel',name:'运水风轮',positions:['整体','旋转状态'],functional:['旋转状态'] },
- { code:'duct',name:'排油烟管道',positions:['内部断面一','内部断面二','接缝与密封胶'],functional:[] },
- { code:'fan',name:'排油烟风机',positions:['机箱四壁','机壳底部','叶轮','运行状态'],functional:['运行状态'] },
- { code:'purifier',name:'油烟净化器',positions:['电场或极板','四壁与挡油网','线路连接','通电指示灯','通透性'],functional:['通电指示灯'] },
- { code:'photolysis',name:'光解净化装置',positions:['发光管与管框','发光状态','挡光挡油板安装'],functional:['发光状态'] },
+ { code:'hood',name:'烟罩',positions:['整体'],functional:[] },
+ { code:'baffle',name:'挡油板',positions:['整体'],functional:[] },
+ { code:'water_wheel',name:'运水风轮',positions:['整体'],functional:[] },
+ { code:'duct',name:'排油烟管道',positions:['整体'],functional:[] },
+ { code:'fan',name:'排油烟风机',positions:['整体'],functional:[] },
+ { code:'purifier',name:'油烟净化器',positions:['整体'],functional:[] },
+ { code:'photolysis',name:'光解净化装置',positions:['整体'],functional:[] },
 ] as const;
 export const loginSchema = z.object({ password:z.string().min(1).max(200),role:z.enum(['participant','organizer']).default('participant') });
 export const resetSchema = z.object({ generation:z.number().int().positive(),confirmation:z.literal('重置演示') });
